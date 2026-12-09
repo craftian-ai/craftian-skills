@@ -445,6 +445,31 @@ including overwriting and deleting rows they did not create.
 If the user has not asked for a public, account-free app, assume they want sign-in, and say
 plainly what you enabled if you enable it anyway.
 
+### Sign in with Craftian on a site hosted elsewhere
+
+A site that does NOT run on Craftian (the user's own domain, any host) can use the same
+sign-in, so its visitors sign in with their Craftian account and the site can spend AI and
+send them mail through Craftian, with no server code of its own.
+
+1. **Register the site once.** An owner of the user's Craftian organization, signed in on
+   craftian.ai, calls `OrganizationsAPI.registerWebsiteClient({ org_id, name, icon,
+   redirect_uris, payer })` (`POST /api/oauth/website-clients/register`). `redirect_uris`
+   are the exact https pages that finish the sign-in; `payer` says who pays for `ai` and
+   `mail`: the organization (the default, capped at a monthly budget), the visitor's own
+   paid credits, or an allowance then the visitor. It answers a `web_…` client id.
+2. **Prove the host.** `getWebsiteClientVerification` gives a token per redirect host. Put it
+   in a DNS TXT record at `_craftian-verify.<host>` or as a line of
+   `https://<host>/.well-known/craftian-verify.txt`, then call `verifyWebsiteClientHosts`.
+   Until then visitors see the bare host instead of the site's name and icon; sign-in works
+   either way.
+3. **Sign visitors in on the site.** Load `https://craftian.ai/dist/WebsiteSignIn.js` as a
+   module and make `new WebsiteSignIn({ clientId, redirectUri })`. Call
+   `handleRedirectResult()` on every load of the redirect page, and `signIn({ scopes })`
+   straight from a click handler (add `ai:infer` for AI, `mail:send` for mail). Then `me()`,
+   `generateText()`, `chat()`, `chatStream()` and `sendMailToSelf({ subject, text })`, which
+   mails the signed-in visitor only. A refusal is returned, not thrown: `isPayerRefusal(r)`
+   picks out the ones about money and carries a `topUpUrl` to show.
+
 ---
 
 ## Making a scratch app permanent
